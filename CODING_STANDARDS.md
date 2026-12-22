@@ -36,6 +36,13 @@ covering what the page shows. `npm run lint:boundaries` enforces this for the
 instructor analytics route only; apply it to every other module by hand. See
 [app/modules/README.md](./app/modules/README.md).
 
+## New server code lives in a deep module
+
+Queries and rules that are new, or that move out of a route, go in a module
+under `app/modules/`, behind a small interface, with tests through its entry
+point. A split of the lesson route once left a file with 18 exports and no
+tests: the code had moved, and nothing was hidden.
+
 ## Arrange tests through the module under test
 
 Test setup calls the module's own functions. When the function you need does

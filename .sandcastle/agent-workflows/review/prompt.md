@@ -7,15 +7,32 @@ Review it with the code-review skill, .agents/skills/code-review/SKILL.md:
 - spec: /tmp/review-spec.md
 - standards: CODING_STANDARDS.md
 
-Leave the human reviewer as little as possible. Fix every finding you can on
-`{{BRANCH}}`, and commit each fix through the pre-commit hook. The workflow
-pushes your commits. Leave `.github/` untouched.
+Be radical. Human review is the bottleneck, so your output is commits, not
+comments. Fix every finding on `{{BRANCH}}`, judgement calls and smells
+included, however large the refactor:
 
-Comment on what this PR introduces. List problems it only moved in one line of
-the verdict. Leave out any smell a repo standard overrides.
+- A shallow or untested module becomes a deep one: design a small interface
+  with the codebase-design skill, move the behaviour behind it, and test it
+  through its entry point.
+- Duplicated logic collapses into one source that every caller uses.
+- A dependency that points the wrong way gets turned round: the type or
+  function moves to the layer that owns it.
 
-Each finding you leave goes in its inline comment only, on its file and line.
-You will be asked for them as structured output.
+Every file this PR adds is this PR's code, including code it moved there. Hold
+all of it to the standards. Problems in code the PR did not touch get one line
+in the verdict.
+
+Refactor under test: where the behaviour has no tests, write them first, then
+change the structure. Make one commit per fix, through the pre-commit hook.
+Then review your own result against the same standards, and fix what you find,
+until a pass finds nothing left to fix. Finish with `npm run check` and
+`npm run build` passing. The workflow pushes your commits. Leave `.github/`
+untouched.
+
+Leave a finding only when a person has to decide it: the fix would change what
+the product does beyond the ticket, need a schema change, or contradict an ADR.
+It goes in its inline comment only, on its file and line, and names the
+decision. You will be asked for them as structured output.
 
 Write your verdict on the branch, after your fixes, to /tmp/review-verdict.md:
 

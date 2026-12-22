@@ -87,7 +87,8 @@ jobs:
   review:
     if: github.event.label.name == 'agent:review'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The review refactors as well as reads. A timeout loses its unpushed commits.
+    timeout-minutes: 60
 
     env:
       GH_REPO: ${{ github.repository }}
