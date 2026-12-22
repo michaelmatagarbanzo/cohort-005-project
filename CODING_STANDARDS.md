@@ -42,10 +42,6 @@ Test setup calls the module's own functions. When the function you need does
 not exist, add it to the module rather than inserting rows directly, so a
 change to how the module stores its data leaves its tests alone.
 
-## Keep files under 5000 tokens
-
-Keep every file under 5000 tokens.
-
 ## Wrap related writes in a transaction
 
 Two writes that must both land, or neither, go in a transaction. If the second
@@ -75,6 +71,25 @@ learners' notes and bookmarks with it.
 A status string that the code compares against is an enum in `app/db/schema.ts`,
 not a literal repeated in six places. Refund status was `"pending"` in four
 files and `"Pending"` in one.
+
+This covers stored values. State that exists only in the UI is a TypeScript
+union.
+
+## A rule checked on both sides has one source
+
+When the client and the server check the same rule, both call one shared
+function. The note length rule was written in three places, so changing it
+meant three edits.
+
+## A disabled control says why
+
+Show the reason next to it. Clearing a saved note left "Unsaved changes"
+beside a dead Save button.
+
+## A redesign keeps its semantics
+
+A section keeps its heading, and a form control is labelled by visible text.
+The notes card redesign turned its `h2` into a `div`.
 
 ## Inject the clock
 
