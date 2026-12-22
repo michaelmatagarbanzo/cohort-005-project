@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import * as fs from "node:fs";
 import * as path from "node:path";
 import * as sandcastle from "@ai-hero/sandcastle";
 import { noSandbox } from "@ai-hero/sandcastle/sandboxes/no-sandbox";
@@ -10,6 +11,7 @@ import { diffLines } from "./diff-lines";
 import { reviewSchema } from "./review-schema";
 
 const BASE_REF = required("BASE_REF");
+const VERDICT_FILE = "/tmp/review-verdict.md";
 
 // The agent fixes and commits, writes the verdict file, and hands back the
 // findings it left. The workflow pushes the commits, posts the verdict and
@@ -35,11 +37,26 @@ const git = (...args: string[]): string =>
 // The diff after the agent's commits: the comments land on that.
 const hunks = diffLines(git("diff", `origin/${BASE_REF}...HEAD`));
 const { comments: found }: z.infer<typeof reviewSchema> = result.output;
-const comments = found.filter(({ path: file, line }) => {
-  if (hunks.get(file)?.has(line)) return true;
-  console.error(`Dropping the comment on ${file}:${line}: not in the diff.`);
-  return false;
-});
+const inDiff = ({ path: file, line }: (typeof found)[number]): boolean =>
+  hunks.get(file)?.has(line) ?? false;
+const comments = found.filter(inDiff);
+const outside = found.filter((comment) => !inDiff(comment));
+
+// The verdict does not repeat the inline comments, so a finding GitHub would
+// reject has no other copy. With no verdict file, the log is the only place
+// left: creating the file would hide the workflow's "no verdict" notice.
+if (outside.length > 0) {
+  const section = [
+    "",
+    "## Findings outside the diff",
+    ...outside.map(
+      ({ path: file, line, body }) => `\n**\`${file}:${line}\`**\n\n${body}`
+    ),
+    "",
+  ].join("\n");
+  console.error(section);
+  if (fs.existsSync(VERDICT_FILE)) fs.appendFileSync(VERDICT_FILE, section);
+}
 
 // The request body for POST /repos/{owner}/{repo}/pulls/{n}/reviews.
 writeJson("review-comments.json", {

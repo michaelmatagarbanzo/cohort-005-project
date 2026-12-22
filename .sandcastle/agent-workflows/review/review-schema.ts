@@ -1,7 +1,8 @@
 import { z } from "zod/v4";
 
 // The findings the review left unfixed. The workflow posts each one as an
-// inline comment on the pull request, on its file and line.
+// inline comment on the pull request, on its file and line. One outside the
+// diff goes in the verdict instead.
 export const reviewSchema = z
   .strictObject({
     comments: z
@@ -16,7 +17,7 @@ export const reviewSchema = z
             .int()
             .positive()
             .describe(
-              "A line in the file as it is now, inside a hunk of the diff against the base. A comment outside the hunks is dropped."
+              "A line in the file as it is now, inside a hunk of the diff against the base. A comment outside the hunks moves to the verdict."
             ),
           body: z
             .string()
@@ -26,6 +27,8 @@ export const reviewSchema = z
             ),
         })
       )
-      .describe("One entry per finding you left unfixed. Empty is fine."),
+      .describe(
+        "One entry per finding this pull request introduced and you left unfixed. Empty is fine."
+      ),
   })
   .describe("The review's inline comments.");
