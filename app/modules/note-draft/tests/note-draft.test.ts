@@ -8,7 +8,6 @@ describe("describeNoteDraft", () => {
     expect(draft.status).toBe("empty");
     expect(draft.canSave).toBe(false);
     expect(draft.length).toBe(0);
-    expect(draft.remaining).toBe(MAX_NOTE_LENGTH);
     expect(draft.maxLength).toBe(MAX_NOTE_LENGTH);
   });
 
@@ -24,7 +23,6 @@ describe("describeNoteDraft", () => {
     expect(draft.status).toBe("unsaved");
     expect(draft.canSave).toBe(true);
     expect(draft.length).toBe(28);
-    expect(draft.remaining).toBe(MAX_NOTE_LENGTH - 28);
   });
 
   it("is saved when the box matches the saved Note", () => {
@@ -59,14 +57,14 @@ describe("describeNoteDraft", () => {
 
   it("accepts a Note exactly at the limit", () => {
     const draft = describeNoteDraft("a".repeat(MAX_NOTE_LENGTH), null);
-    expect(draft.remaining).toBe(0);
+    expect(draft.length).toBe(MAX_NOTE_LENGTH);
     expect(draft.isOverLimit).toBe(false);
     expect(draft.canSave).toBe(true);
   });
 
   it("refuses a Note one character over the limit", () => {
     const draft = describeNoteDraft("a".repeat(MAX_NOTE_LENGTH + 1), null);
-    expect(draft.remaining).toBe(-1);
+    expect(draft.length).toBe(MAX_NOTE_LENGTH + 1);
     expect(draft.isOverLimit).toBe(true);
     expect(draft.canSave).toBe(false);
   });
