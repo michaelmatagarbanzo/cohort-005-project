@@ -4,7 +4,8 @@ pull request #{{PR_NUMBER}}, and you know only what you read.
 Review it with the code-review skill, .agents/skills/code-review/SKILL.md:
 
 - fixed point: `origin/{{BASE_REF}}`
-- spec: /tmp/review-spec.md
+- spec: /tmp/review-spec.md, the ticket, then comments from people with write
+  access. A decision in a comment is part of the spec, and the latest one wins.
 - standards: CODING_STANDARDS.md
 
 Be radical. Human review is the bottleneck, so your output is commits, not
