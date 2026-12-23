@@ -13,8 +13,6 @@ import { defaultNotifications } from "~/lib/notifications.server";
 import { isBookmarked, toggleBookmark } from "~/lib/bookmarks.server";
 import { getNote, saveNote } from "~/lib/notes.server";
 import { db } from "~/db";
-import { quizzes } from "~/db/schema";
-import { eq } from "drizzle-orm";
 import { Button } from "~/components/ui/button";
 import { AlertTriangle } from "lucide-react";
 import { renderMarkdown } from "~/lib/markdown.server";
@@ -41,12 +39,7 @@ import {
   getLessonThread,
   renderThread,
 } from "~/lib/lesson-viewer.server";
-import {
-  getQuizByLessonId,
-  getQuizWithQuestions,
-  getBestAttempt,
-  computeResult,
-} from "~/lib/lesson-quiz.server";
+import { lessonQuiz } from "~/modules/lesson-quiz/index.server";
 
 const createCommentSchema = z.object({
   intent: z.literal("create-comment"),
@@ -215,50 +208,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   const nextLesson =
     currentIndex < allLessons.length - 1 ? allLessons[currentIndex + 1] : null;
 
-  // Check for quiz attached to this lesson
-  const quizRecord = getQuizByLessonId(lessonId);
-  let quiz: {
-    id: number;
-    title: string;
-    passingScore: number;
-    questions: Array<{
-      id: number;
-      questionText: string;
-      questionType: string;
-      position: number;
-      options: Array<{ id: number; optionText: string }>;
-    }>;
-  } | null = null;
-  let bestAttempt: { score: number; passed: boolean } | null = null;
-
-  if (quizRecord) {
-    const quizData = getQuizWithQuestions(quizRecord.id);
-    if (quizData) {
-      // Strip isCorrect from options so answers aren't leaked to the client
-      quiz = {
-        id: quizData.id,
-        title: quizData.title,
-        passingScore: quizData.passingScore,
-        questions: quizData.questions.map((q) => ({
-          id: q.id,
-          questionText: q.questionText,
-          questionType: q.questionType,
-          position: q.position,
-          options: q.options.map((o) => ({
-            id: o.id,
-            optionText: o.optionText,
-          })),
-        })),
-      };
-    }
-
-    if (currentUserId) {
-      const best = getBestAttempt(currentUserId, quizRecord.id);
-      if (best) {
-        bestAttempt = { score: best.score, passed: best.passed };
-      }
-    }
-  }
+  const quiz = lessonQuiz.forLesson(lessonId, currentUserId);
 
   return {
     view: "full" as const,
@@ -279,8 +229,8 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     currentUserId,
     prevLesson,
     nextLesson,
-    quiz,
-    bestAttempt,
+    quiz: quiz?.quiz ?? null,
+    bestAttempt: quiz?.bestAttempt ?? null,
     lastWatchPosition,
     watchProgress,
     lessonProgressMap,
@@ -427,13 +377,6 @@ export async function action({ params, request }: Route.ActionArgs) {
     if (isNaN(quizId)) {
       throw data("Invalid quiz ID", { status: 400 });
     }
-    // Scope the quiz to this lesson so a quiz elsewhere can't be reached by
-    // posting its id to this route.
-    const quiz = db.select().from(quizzes).where(eq(quizzes.id, quizId)).get();
-    if (!quiz || quiz.lessonId !== lessonId) {
-      throw data("Quiz not found", { status: 404 });
-    }
-
     // Collect answers: form fields named "question-{questionId}" with value = optionId
     const selectedAnswers: Record<number, number> = {};
     for (const [key, value] of formData.entries()) {
@@ -446,9 +389,14 @@ export async function action({ params, request }: Route.ActionArgs) {
       }
     }
 
-    const result = computeResult(currentUserId, quizId, selectedAnswers);
+    const result = lessonQuiz.submit({
+      studentId: currentUserId,
+      lessonId,
+      quizId,
+      answers: selectedAnswers,
+    });
     if (!result) {
-      throw data("Failed to score quiz", { status: 500 });
+      throw data("Quiz not found", { status: 404 });
     }
 
     return { quizResult: result };
