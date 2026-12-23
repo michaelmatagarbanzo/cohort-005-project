@@ -35,10 +35,8 @@ import {
   markLessonInProgress,
   getLastWatchPosition,
   calculateWatchProgress,
-  getCommentById,
-  getLessonThread,
-  renderThread,
 } from "~/lib/lesson-viewer.server";
+import { lessonDiscussion } from "~/modules/lesson-discussion/index.server";
 import { lessonQuiz } from "~/modules/lesson-quiz/index.server";
 
 const createCommentSchema = z.object({
@@ -189,7 +187,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   // Everything from here on is behind the can-view-content bar above:
   // comments, Bookmarks and Notes are confidential to the course.
   const instructor = getUserById(course.instructorId);
-  const comments = await renderThread(getLessonThread(lessonId));
+  const comments = await lessonDiscussion.thread(lessonId);
 
   const bookmarked = currentUserId
     ? isBookmarked(db, currentUserId, lessonId)
@@ -294,8 +292,7 @@ export async function action({ params, request }: Route.ActionArgs) {
         }
         // Scope the id to this lesson so a comment elsewhere can't be reached
         // by posting its id to this route.
-        const existing = getCommentById(parsed.data.commentId);
-        if (!existing || existing.lessonId !== lessonId) {
+        if (!lessonDiscussion.hasComment(lessonId, parsed.data.commentId)) {
           throw data("Comment not found", { status: 404 });
         }
         const edited = editComment(
@@ -313,8 +310,7 @@ export async function action({ params, request }: Route.ActionArgs) {
       if (!parsed.success) {
         return { ok: false, error: "Could not delete that comment." };
       }
-      const existing = getCommentById(parsed.data.commentId);
-      if (!existing || existing.lessonId !== lessonId) {
+      if (!lessonDiscussion.hasComment(lessonId, parsed.data.commentId)) {
         throw data("Comment not found", { status: 404 });
       }
       // Anyone who can view may delete their own posts; moderating someone
