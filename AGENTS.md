@@ -3,6 +3,9 @@
 Before you report a change to `app/` as complete, run `npm run check`, then
 `npm run test:mutation`.
 
+The pre-commit hook refuses a file over 5000 tokens that is new or has grown. Put
+additions to a large file in a new file.
+
 Modules are deep modules: see [app/modules/README.md](./app/modules/README.md) before adding or importing one.
 
 ### About agent-browser
