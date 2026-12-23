@@ -1,17 +1,31 @@
-import { MAX_NOTE_LENGTH, noteBodyProblem, normalizeNoteBody } from "./rule";
+import {
+  MAX_NOTE_LENGTH,
+  noteBodyProblem,
+  normalizeNoteBody,
+  type NoteBodyProblem,
+} from "./rule";
 
 export type NoteDraftStatus = "empty" | "unsaved" | "saved";
+
+export type NoteDraftLimit = "within" | "near" | "over";
+
+export type NoteSaveBlocker = NoteBodyProblem | "unchanged";
 
 export type NoteDraft = {
   length: number;
   maxLength: number;
-  isOverLimit: boolean;
-  isNearLimit: boolean;
+  limit: NoteDraftLimit;
   status: NoteDraftStatus;
-  canSave: boolean;
+  blocker: NoteSaveBlocker | null;
 };
 
 const NEAR_LIMIT_FRACTION = 0.1;
+
+function limitFor(length: number): NoteDraftLimit {
+  if (length > MAX_NOTE_LENGTH) return "over";
+  if (length >= MAX_NOTE_LENGTH * (1 - NEAR_LIMIT_FRACTION)) return "near";
+  return "within";
+}
 
 export function describeDraft(
   draft: string,
@@ -19,20 +33,21 @@ export function describeDraft(
 ): NoteDraft {
   const text = normalizeNoteBody(draft);
   const saved = savedBody ?? "";
-  const remaining = MAX_NOTE_LENGTH - text.length;
-  const problem = noteBodyProblem(text);
   const isDirty = text !== saved;
 
   let status: NoteDraftStatus = "saved";
   if (isDirty) status = "unsaved";
   else if (saved.length === 0) status = "empty";
 
+  const problem = noteBodyProblem(text);
+  let blocker: NoteSaveBlocker | null = problem;
+  if (!problem && !isDirty) blocker = "unchanged";
+
   return {
     length: text.length,
     maxLength: MAX_NOTE_LENGTH,
-    isOverLimit: problem === "too-long",
-    isNearLimit: remaining <= MAX_NOTE_LENGTH * NEAR_LIMIT_FRACTION,
+    limit: limitFor(text.length),
     status,
-    canSave: isDirty && problem === null,
+    blocker,
   };
 }

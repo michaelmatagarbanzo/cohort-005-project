@@ -15,32 +15,37 @@ import { cn, formatRelativeTime } from "~/lib/utils";
 import {
   describeNoteDraft,
   type NoteDraft,
+  type NoteDraftLimit,
   type NoteDraftStatus,
 } from "~/modules/note-body";
 
 export type SavedNote = { body: string; updatedAt: string } | null;
 
-/** The Student's private Note on a Lesson, saved through the `save-note` intent. */
+type SaveState = {
+  status: NoteDraftStatus;
+  isSaving: boolean;
+  updatedAt: string | undefined;
+};
+
 export function LessonNote({ note }: { note: SavedNote }) {
   const fetcher = useFetcher<{ ok: boolean; error?: string }>();
   const [text, setText] = useState(note?.body ?? "");
-  // The server's error is about the text that was submitted; once the Student
-  // edits it, the error no longer describes what is in the box.
   const [submittedText, setSubmittedText] = useState<string | null>(null);
   const titleId = useId();
-  const feedbackId = useId();
+  const messageId = useId();
+  const counterId = useId();
   const draft = describeNoteDraft(text, note?.body ?? null);
-  const isSaving = fetcher.state !== "idle";
-  const error = text === submittedText ? fetcher.data?.error : undefined;
+  const save: SaveState = {
+    status: draft.status,
+    isSaving: fetcher.state !== "idle",
+    updatedAt: note?.updatedAt,
+  };
+  const errorForCurrentText =
+    text === submittedText ? fetcher.data?.error : undefined;
 
   return (
     <Card className="mb-8 gap-4">
-      <NoteHeader
-        titleId={titleId}
-        status={draft.status}
-        isSaving={isSaving}
-        updatedAt={note?.updatedAt}
-      />
+      <NoteHeader titleId={titleId} save={save} />
 
       <CardContent>
         <fetcher.Form
@@ -52,18 +57,19 @@ export function LessonNote({ note }: { note: SavedNote }) {
           <Textarea
             name="body"
             aria-labelledby={titleId}
-            aria-invalid={draft.isOverLimit || !!error}
-            aria-describedby={feedbackId}
+            aria-invalid={draft.limit === "over" || !!errorForCurrentText}
+            aria-describedby={`${messageId} ${counterId}`}
             value={text}
             onChange={(event) => setText(event.target.value)}
             placeholder="Key ideas, questions to come back to, code to try..."
             className="min-h-40 resize-y bg-muted/30 leading-relaxed"
           />
           <NoteFooter
-            id={feedbackId}
+            messageId={messageId}
+            counterId={counterId}
             draft={draft}
-            error={error}
-            isSaving={isSaving}
+            error={errorForCurrentText}
+            isSaving={save.isSaving}
           />
         </fetcher.Form>
       </CardContent>
@@ -71,87 +77,91 @@ export function LessonNote({ note }: { note: SavedNote }) {
   );
 }
 
-function NoteHeader({
-  titleId,
-  status,
-  isSaving,
-  updatedAt,
-}: {
-  titleId: string;
-  status: NoteDraftStatus;
-  isSaving: boolean;
-  updatedAt: string | undefined;
-}) {
+function NoteHeader({ titleId, save }: { titleId: string; save: SaveState }) {
   return (
     <CardHeader>
-      <CardTitle>
-        <h2 id={titleId} className="flex items-center gap-2">
-          <NotebookPen className="size-4 text-muted-foreground" />
-          Your notes
-        </h2>
+      <CardTitle id={titleId} className="flex items-center gap-2">
+        <NotebookPen className="size-4 text-muted-foreground" />
+        Your notes
       </CardTitle>
       <CardDescription className="flex items-center gap-1.5">
         <Lock className="size-3" />
         Private to you. Instructors and other students can't see them.
       </CardDescription>
       <CardAction>
-        <SaveStatus status={status} isSaving={isSaving} updatedAt={updatedAt} />
+        <SaveStatus save={save} />
       </CardAction>
     </CardHeader>
   );
 }
 
+const LIMIT_TONE: Record<NoteDraftLimit, string> = {
+  within: "text-muted-foreground",
+  near: "text-amber-600 dark:text-amber-500",
+  over: "text-destructive",
+};
+
 function NoteFooter({
-  id,
+  messageId,
+  counterId,
   draft,
   error,
   isSaving,
 }: {
-  id: string;
+  messageId: string;
+  counterId: string;
   draft: NoteDraft;
   error: string | undefined;
   isSaving: boolean;
 }) {
+  const message = error ?? blockerMessage(draft);
+
   return (
     <div className="flex items-center justify-between gap-3">
       <p
-        id={id}
+        id={messageId}
         aria-live="polite"
         className={cn(
-          "text-xs tabular-nums text-muted-foreground",
-          draft.isNearLimit && "text-amber-600 dark:text-amber-500",
-          (draft.isOverLimit || error) && "text-destructive"
+          "text-xs",
+          error || draft.limit === "over"
+            ? "text-destructive"
+            : "text-muted-foreground"
         )}
       >
-        {error ?? feedbackText(draft)}
+        {message}
       </p>
-      <Button type="submit" size="sm" disabled={isSaving || !draft.canSave}>
-        {isSaving ? "Saving..." : "Save note"}
-      </Button>
+      <div className="flex shrink-0 items-center gap-3">
+        <span
+          id={counterId}
+          className={cn("text-xs tabular-nums", LIMIT_TONE[draft.limit])}
+        >
+          {draft.length.toLocaleString("en")} /{" "}
+          {draft.maxLength.toLocaleString("en")}
+        </span>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={isSaving || draft.blocker !== null}
+        >
+          {isSaving ? "Saving..." : "Save note"}
+        </Button>
+      </div>
     </div>
   );
 }
 
-function feedbackText(draft: NoteDraft) {
-  // There is no way to delete a Note, so a cleared box can't be saved; say so
-  // rather than leave a disabled button next to "Unsaved changes".
-  if (draft.length === 0 && draft.status === "unsaved") {
+function blockerMessage(draft: NoteDraft) {
+  if (draft.blocker === "too-long") return "Shorten your note to save it.";
+  if (draft.blocker !== "empty") return null;
+  if (draft.status === "unsaved") {
     return "A note can't be empty. Your saved note is kept.";
   }
-  return `${draft.length.toLocaleString("en")} / ${draft.maxLength.toLocaleString("en")}`;
+  return "Write something to save a note.";
 }
 
-function SaveStatus({
-  status,
-  isSaving,
-  updatedAt,
-}: {
-  status: NoteDraftStatus;
-  isSaving: boolean;
-  updatedAt: string | undefined;
-}) {
-  if (isSaving || status === "empty") return null;
-  if (status === "unsaved") {
+function SaveStatus({ save }: { save: SaveState }) {
+  if (save.isSaving || save.status === "empty") return null;
+  if (save.status === "unsaved") {
     return (
       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <span className="size-1.5 rounded-full bg-amber-500" />
@@ -165,7 +175,7 @@ function SaveStatus({
       className="flex items-center gap-1 text-xs text-muted-foreground"
     >
       <Check className="size-3 text-green-600" />
-      Saved{updatedAt && ` ${formatRelativeTime(updatedAt)}`}
+      Saved{save.updatedAt && ` ${formatRelativeTime(save.updatedAt)}`}
     </span>
   );
 }
