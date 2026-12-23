@@ -17,15 +17,10 @@ let otherCourseLessonId: number;
 let progress: ReturnType<typeof createLessonProgress>;
 
 function watched(lessonId: number, positionSeconds: number, at: string) {
-  db.insert(schema.videoWatchEvents)
-    .values({
-      userId: studentId,
-      lessonId,
-      eventType: "progress",
-      positionSeconds,
-      createdAt: at,
-    })
-    .run();
+  progress.recordWatch(
+    { studentId, lessonId, eventType: "progress", positionSeconds },
+    new Date(at)
+  );
 }
 
 function rows() {
@@ -158,6 +153,32 @@ describe("visit", () => {
       lastWatchPosition: 0,
       watchProgress: 0,
     });
+  });
+});
+
+describe("recordWatch", () => {
+  it("stores the event at the given time", () => {
+    watched(video.id, 42, "2026-03-01T09:00:00.000Z");
+    expect(
+      db
+        .select({
+          userId: schema.videoWatchEvents.userId,
+          lessonId: schema.videoWatchEvents.lessonId,
+          eventType: schema.videoWatchEvents.eventType,
+          positionSeconds: schema.videoWatchEvents.positionSeconds,
+          createdAt: schema.videoWatchEvents.createdAt,
+        })
+        .from(schema.videoWatchEvents)
+        .all()
+    ).toEqual([
+      {
+        userId: studentId,
+        lessonId: video.id,
+        eventType: "progress",
+        positionSeconds: 42,
+        createdAt: "2026-03-01T09:00:00.000Z",
+      },
+    ]);
   });
 });
 

@@ -149,3 +149,22 @@ export function completeLesson(
     .values({ userId: studentId, lessonId, ...completed })
     .run();
 }
+
+export type WatchEvent = {
+  studentId: number;
+  lessonId: number;
+  eventType: string;
+  positionSeconds: number;
+};
+
+export function recordWatchEvent(db: Db, event: WatchEvent, now: Date) {
+  db.insert(videoWatchEvents)
+    .values({
+      userId: event.studentId,
+      lessonId: event.lessonId,
+      eventType: event.eventType,
+      positionSeconds: event.positionSeconds,
+      createdAt: now.toISOString(),
+    })
+    .run();
+}

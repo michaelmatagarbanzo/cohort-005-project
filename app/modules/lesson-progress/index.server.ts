@@ -1,12 +1,18 @@
 import { db } from "~/db";
 import {
   completeLesson,
+  recordWatchEvent,
   visitLesson,
   type Db,
   type VisitedLesson,
+  type WatchEvent,
 } from "./lib/lesson-progress";
 
-export type { LessonVisit, VisitedLesson } from "./lib/lesson-progress";
+export type {
+  LessonVisit,
+  VisitedLesson,
+  WatchEvent,
+} from "./lib/lesson-progress";
 
 export function createLessonProgress(database: Db) {
   return {
@@ -22,6 +28,11 @@ export function createLessonProgress(database: Db) {
     /** Marks the Lesson completed for the Student at `now`. */
     markComplete(studentId: number, lessonId: number, now: Date) {
       completeLesson(database, { studentId, lessonId }, now);
+    },
+
+    /** Records where the Student is in the Lesson's video at `now`. */
+    recordWatch(event: WatchEvent, now: Date) {
+      recordWatchEvent(database, event, now);
     },
   };
 }
