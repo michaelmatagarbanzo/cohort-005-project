@@ -43,6 +43,11 @@ under `app/modules/`, behind a small interface, with tests through its entry
 point. A split of the lesson route once left a file with 18 exports and no
 tests: the code had moved, and nothing was hidden.
 
+## A forced split is in scope
+
+A split the token check forced is in scope for any ticket. Confirm that no
+behavior changed and do not flag it as scope creep.
+
 ## Arrange tests through the module under test
 
 Test setup calls the module's own functions. When the function you need does
