@@ -29,14 +29,9 @@ import {
   lessonRef,
   INTENT_CAPABILITY,
   getUserById,
-  getLessonProgress,
-  getLessonProgressForCourse,
-  markLessonComplete,
-  markLessonInProgress,
-  getLastWatchPosition,
-  calculateWatchProgress,
 } from "~/lib/lesson-viewer.server";
 import { lessonDiscussion } from "~/modules/lesson-discussion/index.server";
+import { lessonProgress } from "~/modules/lesson-progress/index.server";
 import { lessonQuiz } from "~/modules/lesson-quiz/index.server";
 
 const createCommentSchema = z.object({
@@ -146,43 +141,12 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     };
   }
 
-  let lessonStatus: string | null = null;
-  let lastWatchPosition = 0;
-  let watchProgress = 0;
-  const lessonProgressMap: Record<number, string> = {};
-
-  if (currentUserId) {
-    // Progress is recorded only for people who can take the course, so a
-    // Student under a Country Lock gets none.
-    if (take.allowed) {
-      // Mark lesson as in-progress when viewed
-      markLessonInProgress(currentUserId, lessonId);
-      const progress = getLessonProgress(currentUserId, lessonId);
-      lessonStatus = progress?.status ?? null;
-
-      // Get progress for all lessons in course (for curriculum sidebar)
-      const progressRecords = getLessonProgressForCourse(
-        currentUserId,
-        course.id
-      );
-      for (const record of progressRecords) {
-        lessonProgressMap[record.lessonId] = record.status;
-      }
-
-      // Get video watch state for resume and progress display
-      if (lesson.videoUrl) {
-        lastWatchPosition = getLastWatchPosition(currentUserId, lessonId);
-        const videoDurationSeconds = (lesson.durationMinutes ?? 0) * 60;
-        if (videoDurationSeconds > 0) {
-          watchProgress = calculateWatchProgress(
-            currentUserId,
-            lessonId,
-            videoDurationSeconds
-          );
-        }
-      }
-    }
-  }
+  const visit = lessonProgress.visit(take.allowed ? currentUserId : null, {
+    id: lesson.id,
+    courseId: course.id,
+    videoUrl: lesson.videoUrl,
+    durationMinutes: lesson.durationMinutes,
+  });
 
   // Everything from here on is behind the can-view-content bar above:
   // comments, Bookmarks and Notes are confidential to the course.
@@ -222,16 +186,13 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     },
     lesson,
     contentHtml,
-    lessonStatus,
+    ...visit,
     enrolled,
     currentUserId,
     prevLesson,
     nextLesson,
     quiz: quiz?.quiz ?? null,
     bestAttempt: quiz?.bestAttempt ?? null,
-    lastWatchPosition,
-    watchProgress,
-    lessonProgressMap,
     comments,
     canModerate: manage.allowed,
     instructorName: instructor?.name ?? "your instructor",
@@ -364,7 +325,7 @@ export async function action({ params, request }: Route.ActionArgs) {
   }
 
   if (intent === "mark-complete") {
-    markLessonComplete(currentUserId, lessonId);
+    lessonProgress.markComplete(currentUserId, lessonId, new Date());
     return { success: true };
   }
 
