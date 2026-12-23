@@ -11,8 +11,7 @@ export type {
 } from "./lib/draft";
 
 /**
- * Whether a Note body can be saved, and the trimmed body to save. The Note
- * editor, the save-note action and `saveNote` all ask this.
+ * Whether a Note body can be saved, and the trimmed body to save.
  */
 export function checkNoteBody(body: string): NoteBodyCheck {
   return check(body);

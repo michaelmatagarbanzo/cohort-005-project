@@ -20,8 +20,6 @@ export async function action({ request }: Route.ActionArgs) {
 
   const { lessonId, eventType, positionSeconds } = parsed.data;
 
-  // Watched time feeds the Watch Limit for Refunds, so it's recorded only for
-  // people who can take the course the lesson belongs to.
   const { person } = await coursePermissions.requireCapability(
     request,
     "take",

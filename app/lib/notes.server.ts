@@ -5,8 +5,7 @@ import { courses, lessons, modules, notes } from "~/db/schema";
 import { savedLessonColumns } from "~/lib/saved-lesson.server";
 import { checkNoteBody } from "~/modules/note-body";
 
-// Nothing outside the owning Student's Lesson page and Saved page may read a
-// Note body: no Instructor or Platform Admin view.
+// See docs/adr/0014-a-note-is-readable-only-by-its-student.md
 
 export type Db = BetterSQLite3Database<typeof schema>;
 
