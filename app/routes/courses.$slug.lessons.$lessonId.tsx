@@ -284,16 +284,22 @@ export async function action({ params, request }: Route.ActionArgs) {
   throw data("Invalid action", { status: 400 });
 }
 
+const QUIZ_ANSWER_PREFIX = "question-";
+
+const quizAnswerSchema = z.tuple([
+  z.coerce.number().int(),
+  z.coerce.number().int(),
+]);
+
 function quizAnswersFrom(formData: FormData) {
   const answers: Record<number, number> = {};
   for (const [key, value] of formData.entries()) {
-    if (key.startsWith("question-")) {
-      const questionId = Number(key.replace("question-", ""));
-      const optionId = Number(value);
-      if (!isNaN(questionId) && !isNaN(optionId)) {
-        answers[questionId] = optionId;
-      }
-    }
+    if (!key.startsWith(QUIZ_ANSWER_PREFIX)) continue;
+    const parsed = quizAnswerSchema.safeParse([
+      key.slice(QUIZ_ANSWER_PREFIX.length),
+      value,
+    ]);
+    if (parsed.success) answers[parsed.data[0]] = parsed.data[1];
   }
   return answers;
 }
