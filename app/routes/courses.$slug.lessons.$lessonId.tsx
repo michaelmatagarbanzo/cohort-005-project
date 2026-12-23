@@ -44,6 +44,10 @@ const saveNoteSchema = z.object({
   body: z.string(),
 });
 
+const submitQuizSchema = z.object({
+  quizId: z.coerce.number().int(),
+});
+
 const deleteCommentSchema = z.object({
   intent: z.literal("delete-comment"),
   commentId: z.coerce.number().int(),
@@ -66,8 +70,6 @@ const INTENT_CAPABILITY: Record<string, Capability | undefined> = {
 };
 
 export async function loader({ params, request }: Route.LoaderArgs) {
-  // Not found covers an unknown course, a malformed lesson id, and a lesson
-  // from another course.
   const decisions = await coursePermissions.getCourseDecisions(request, {
     slug: params.slug,
     lessonId: params.lessonId,
@@ -86,9 +88,6 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   }
   const { curriculum, module: mod, lesson } = outline;
 
-  // Someone who can't view the content gets the lesson's title, its module and
-  // the course outline — never the body, video or quiz — plus the reason, so
-  // the page can show the right call to action.
   if (!view.allowed) {
     const lockedReason: DenialReason = view.reason;
 
@@ -110,8 +109,6 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     durationMinutes: lesson.durationMinutes,
   });
 
-  // Everything from here on is behind the can-view-content bar above:
-  // comments, Bookmarks and Notes are confidential to the course.
   const comments = await lessonDiscussion.thread(lessonId);
 
   const bookmarked = currentUserId
@@ -119,7 +116,6 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     : false;
   const note = currentUserId ? getNote(db, currentUserId, lessonId) : undefined;
 
-  // Render lesson content from Markdown to HTML server-side
   const contentHtml = lesson.content
     ? await renderMarkdown(lesson.content)
     : null;
@@ -152,9 +148,6 @@ export async function action({ params, request }: Route.ActionArgs) {
   const formData = await request.formData();
   const intent = formData.get("intent");
 
-  // Every intent checks its own capability here — loader guards don't protect
-  // actions. The ref includes the lesson, so a lesson from another course (or
-  // a malformed id) is a 404.
   const capability =
     typeof intent === "string" ? INTENT_CAPABILITY[intent] : undefined;
   if (!capability) {
@@ -198,8 +191,6 @@ export async function action({ params, request }: Route.ActionArgs) {
         if (!parsed.success) {
           return { ok: false, error: "Enter a comment before saving." };
         }
-        // Scope the id to this lesson so a comment elsewhere can't be reached
-        // by posting its id to this route.
         if (!lessonDiscussion.hasComment(lessonId, parsed.data.commentId)) {
           throw data("Comment not found", { status: 404 });
         }
@@ -221,8 +212,6 @@ export async function action({ params, request }: Route.ActionArgs) {
       if (!lessonDiscussion.hasComment(lessonId, parsed.data.commentId)) {
         throw data("Comment not found", { status: 404 });
       }
-      // Anyone who can view may delete their own posts; moderating someone
-      // else's takes the manage capability.
       const decisions = coursePermissions.decide(person, ref);
       const canModerate = decisions.found && decisions.manage.allowed;
       const deleted = await deleteComment(
@@ -236,8 +225,6 @@ export async function action({ params, request }: Route.ActionArgs) {
       if (!deleted.ok) return deleted;
       return { ok: true };
     } catch (error) {
-      // Service validation failures are user-correctable; anything thrown as a
-      // Response (404 above) should keep bubbling.
       if (error instanceof Error) {
         return { ok: false, error: error.message };
       }
@@ -277,27 +264,15 @@ export async function action({ params, request }: Route.ActionArgs) {
   }
 
   if (intent === "submit-quiz") {
-    const quizId = Number(formData.get("quizId"));
-    if (isNaN(quizId)) {
+    const parsed = parseFormData(formData, submitQuizSchema);
+    if (!parsed.success) {
       throw data("Invalid quiz ID", { status: 400 });
     }
-    // Collect answers: form fields named "question-{questionId}" with value = optionId
-    const selectedAnswers: Record<number, number> = {};
-    for (const [key, value] of formData.entries()) {
-      if (key.startsWith("question-")) {
-        const questionId = Number(key.replace("question-", ""));
-        const optionId = Number(value);
-        if (!isNaN(questionId) && !isNaN(optionId)) {
-          selectedAnswers[questionId] = optionId;
-        }
-      }
-    }
-
     const result = lessonQuiz.submit({
       studentId: currentUserId,
       lessonId,
-      quizId,
-      answers: selectedAnswers,
+      quizId: parsed.data.quizId,
+      answers: quizAnswersFrom(formData),
     });
     if (!result) {
       throw data("Quiz not found", { status: 404 });
@@ -307,6 +282,20 @@ export async function action({ params, request }: Route.ActionArgs) {
   }
 
   throw data("Invalid action", { status: 400 });
+}
+
+function quizAnswersFrom(formData: FormData) {
+  const answers: Record<number, number> = {};
+  for (const [key, value] of formData.entries()) {
+    if (key.startsWith("question-")) {
+      const questionId = Number(key.replace("question-", ""));
+      const optionId = Number(value);
+      if (!isNaN(questionId) && !isNaN(optionId)) {
+        answers[questionId] = optionId;
+      }
+    }
+  }
+  return answers;
 }
 
 export default function LessonViewer({ loaderData }: Route.ComponentProps) {
