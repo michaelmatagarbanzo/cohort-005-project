@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import type { Route } from "./+types/courses.$slug.lessons.$lessonId";
 import {
   coursePermissions,
+  type Capability,
   type DenialReason,
 } from "~/modules/permissions/course-permissions.server";
 import {
@@ -22,14 +23,7 @@ import { parseFormData } from "~/lib/validation";
 
 import { LockedLesson } from "~/components/lesson-viewer/locked-lesson";
 import { FullLesson } from "~/components/lesson-viewer/full-lesson";
-import {
-  getCourseWithDetails,
-  getLessonById,
-  getModuleById,
-  lessonRef,
-  INTENT_CAPABILITY,
-  getUserById,
-} from "~/lib/lesson-viewer.server";
+import { lessonOutline } from "~/modules/lesson-outline/index.server";
 import { lessonDiscussion } from "~/modules/lesson-discussion/index.server";
 import { lessonProgress } from "~/modules/lesson-progress/index.server";
 import { lessonQuiz } from "~/modules/lesson-quiz/index.server";
@@ -61,41 +55,23 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: `${title} — ${courseTitle} — Cadence` }];
 }
 
-type FlatLesson = {
-  id: number;
-  title: string;
-  moduleId: number;
-  moduleTitle: string;
+const INTENT_CAPABILITY: Record<string, Capability | undefined> = {
+  "create-comment": "view",
+  "edit-comment": "view",
+  "delete-comment": "view",
+  "toggle-bookmark": "view",
+  "save-note": "view",
+  "mark-complete": "take",
+  "submit-quiz": "take",
 };
-
-function flattenCourseLessons(course: {
-  modules: Array<{
-    id: number;
-    title: string;
-    lessons: Array<{ id: number; title: string; moduleId: number }>;
-  }>;
-}): FlatLesson[] {
-  const flat: FlatLesson[] = [];
-  for (const mod of course.modules) {
-    for (const lesson of mod.lessons) {
-      flat.push({
-        id: lesson.id,
-        title: lesson.title,
-        moduleId: mod.id,
-        moduleTitle: mod.title,
-      });
-    }
-  }
-  return flat;
-}
 
 export async function loader({ params, request }: Route.LoaderArgs) {
   // Not found covers an unknown course, a malformed lesson id, and a lesson
   // from another course.
-  const decisions = await coursePermissions.getCourseDecisions(
-    request,
-    lessonRef(params)
-  );
+  const decisions = await coursePermissions.getCourseDecisions(request, {
+    slug: params.slug,
+    lessonId: params.lessonId,
+  });
   if (!decisions.found) {
     throw data("Lesson not found", { status: 404 });
   }
@@ -104,21 +80,11 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   const currentUserId = person?.id ?? null;
   const lessonId = Number(params.lessonId);
 
-  const courseWithDetails = getCourseWithDetails(course.id);
-  const lesson = getLessonById(lessonId);
-  const mod = lesson ? getModuleById(lesson.moduleId) : undefined;
-  if (!courseWithDetails || !lesson || !mod) {
+  const outline = lessonOutline.find(course.id, lessonId);
+  if (!outline) {
     throw data("Lesson not found", { status: 404 });
   }
-
-  const curriculum = courseWithDetails.modules.map((m) => ({
-    id: m.id,
-    title: m.title,
-    lessons: m.lessons.map((l) => ({
-      id: l.id,
-      title: l.title,
-    })),
-  }));
+  const { curriculum, module: mod, lesson } = outline;
 
   // Someone who can't view the content gets the lesson's title, its module and
   // the course outline — never the body, video or quiz — plus the reason, so
@@ -128,13 +94,9 @@ export async function loader({ params, request }: Route.LoaderArgs) {
 
     return {
       view: "locked" as const,
-      course: {
-        id: courseWithDetails.id,
-        title: courseWithDetails.title,
-        slug: courseWithDetails.slug,
-      },
+      course: outline.course,
       curriculum,
-      module: { id: mod.id, title: mod.title },
+      module: mod,
       lesson: { id: lesson.id, title: lesson.title },
       enrolled,
       lockedReason,
@@ -150,7 +112,6 @@ export async function loader({ params, request }: Route.LoaderArgs) {
 
   // Everything from here on is behind the can-view-content bar above:
   // comments, Bookmarks and Notes are confidential to the course.
-  const instructor = getUserById(course.instructorId);
   const comments = await lessonDiscussion.thread(lessonId);
 
   const bookmarked = currentUserId
@@ -163,39 +124,25 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     ? await renderMarkdown(lesson.content)
     : null;
 
-  // Build prev/next navigation
-  const allLessons = flattenCourseLessons(courseWithDetails);
-  const currentIndex = allLessons.findIndex((l) => l.id === lessonId);
-  const prevLesson = currentIndex > 0 ? allLessons[currentIndex - 1] : null;
-  const nextLesson =
-    currentIndex < allLessons.length - 1 ? allLessons[currentIndex + 1] : null;
-
   const quiz = lessonQuiz.forLesson(lessonId, currentUserId);
 
   return {
     view: "full" as const,
-    course: {
-      id: courseWithDetails.id,
-      title: courseWithDetails.title,
-      slug: courseWithDetails.slug,
-    },
+    course: outline.course,
     curriculum,
-    module: {
-      id: mod.id,
-      title: mod.title,
-    },
+    module: mod,
     lesson,
     contentHtml,
     ...visit,
     enrolled,
     currentUserId,
-    prevLesson,
-    nextLesson,
+    prevLesson: outline.prevLesson,
+    nextLesson: outline.nextLesson,
     quiz: quiz?.quiz ?? null,
     bestAttempt: quiz?.bestAttempt ?? null,
     comments,
     canModerate: manage.allowed,
-    instructorName: instructor?.name ?? "your instructor",
+    instructorName: outline.instructorName,
     bookmarked,
     note: note ? { body: note.body, updatedAt: note.updatedAt } : null,
   };
@@ -213,7 +160,7 @@ export async function action({ params, request }: Route.ActionArgs) {
   if (!capability) {
     throw data("Invalid action", { status: 400 });
   }
-  const ref = lessonRef(params);
+  const ref = { slug: params.slug, lessonId: params.lessonId };
   const { person } = await coursePermissions.requireCapability(
     request,
     capability,
