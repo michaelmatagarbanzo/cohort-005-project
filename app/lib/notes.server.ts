@@ -3,8 +3,7 @@ import * as schema from "~/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { courses, lessons, modules, notes } from "~/db/schema";
 import { savedLessonColumns } from "~/lib/saved-lesson.server";
-import { MAX_NOTE_LENGTH } from "~/lib/notes";
-import { plainText } from "~/lib/text";
+import { checkNoteBody } from "~/modules/note-body";
 
 // Nothing outside the owning Student's Lesson page and Saved page may read a
 // Note body: no Instructor or Platform Admin view.
@@ -41,30 +40,21 @@ export function saveNote(
   body: string,
   now: Date
 ): SaveNoteResult {
-  const trimmed = plainText(body.trim());
-  if (trimmed.length === 0) {
-    return { ok: false, error: "Write something before saving your note" };
-  }
-  if (trimmed.length > MAX_NOTE_LENGTH) {
-    return {
-      ok: false,
-      error: `Note must be ${MAX_NOTE_LENGTH} characters or fewer`,
-    };
-  }
-
+  const checked = checkNoteBody(body);
+  if (!checked.ok) return { ok: false, error: checked.error };
   const at = now.toISOString();
   const note = db
     .insert(notes)
     .values({
       userId: studentId,
       lessonId,
-      body: trimmed,
+      body: checked.body,
       createdAt: at,
       updatedAt: at,
     })
     .onConflictDoUpdate({
       target: [notes.userId, notes.lessonId],
-      set: { body: trimmed, updatedAt: at },
+      set: { body: checked.body, updatedAt: at },
     })
     .returning()
     .get();

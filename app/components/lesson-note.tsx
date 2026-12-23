@@ -16,7 +16,7 @@ import {
   describeNoteDraft,
   type NoteDraft,
   type NoteDraftStatus,
-} from "~/modules/note-draft";
+} from "~/modules/note-body";
 
 export type SavedNote = { body: string; updatedAt: string } | null;
 

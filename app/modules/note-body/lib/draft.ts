@@ -1,4 +1,4 @@
-import { MAX_NOTE_LENGTH } from "~/lib/notes";
+import { MAX_NOTE_LENGTH, noteBodyProblem, normalizeNoteBody } from "./rule";
 
 export type NoteDraftStatus = "empty" | "unsaved" | "saved";
 
@@ -11,20 +11,16 @@ export type NoteDraft = {
   canSave: boolean;
 };
 
-// The counter turns to a warning in the last tenth, before the Student hits
-// the wall rather than after.
 const NEAR_LIMIT_FRACTION = 0.1;
 
 export function describeDraft(
   draft: string,
   savedBody: string | null
 ): NoteDraft {
-  // The server trims before it checks the length and saves, so the counter
-  // and the unsaved check measure the same text the server will.
-  const text = draft.trim();
+  const text = normalizeNoteBody(draft);
   const saved = savedBody ?? "";
   const remaining = MAX_NOTE_LENGTH - text.length;
-  const isOverLimit = remaining < 0;
+  const problem = noteBodyProblem(text);
   const isDirty = text !== saved;
 
   let status: NoteDraftStatus = "saved";
@@ -34,9 +30,9 @@ export function describeDraft(
   return {
     length: text.length,
     maxLength: MAX_NOTE_LENGTH,
-    isOverLimit,
+    isOverLimit: problem === "too-long",
     isNearLimit: remaining <= MAX_NOTE_LENGTH * NEAR_LIMIT_FRACTION,
     status,
-    canSave: isDirty && text.length > 0 && !isOverLimit,
+    canSave: isDirty && problem === null,
   };
 }

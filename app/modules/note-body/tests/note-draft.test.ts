@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { describeNoteDraft } from "../index";
-import { MAX_NOTE_LENGTH } from "~/lib/notes";
+import { describeNoteDraft, MAX_NOTE_LENGTH } from "../index";
 
 describe("describeNoteDraft", () => {
   it("is empty when nothing is saved and nothing is written", () => {
