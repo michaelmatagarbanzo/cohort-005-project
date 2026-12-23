@@ -42,7 +42,6 @@ function questionsOf(db: Db, quizId: number) {
 }
 
 function optionsOf(db: Db, questionIds: number[]) {
-  if (questionIds.length === 0) return [];
   return db
     .select()
     .from(quizOptions)

@@ -53,7 +53,10 @@ function commentRows(db: Db, lessonId: number) {
 
 type CommentRow = ReturnType<typeof commentRows>[number];
 
-function toThreadComment(row: CommentRow, instructorId: number): ThreadComment {
+function toThreadComment(
+  row: CommentRow,
+  instructorId: number | undefined
+): ThreadComment {
   const deleted = row.deletedAt !== null;
   const author: CommentAuthor = {
     id: row.authorId,
@@ -75,7 +78,6 @@ function toThreadComment(row: CommentRow, instructorId: number): ThreadComment {
 
 function buildThread(db: Db, lessonId: number): ThreadComment[] {
   const instructorId = instructorOf(db, lessonId);
-  if (instructorId === undefined) return [];
   const rows = commentRows(db, lessonId);
 
   const questions = rows

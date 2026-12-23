@@ -78,6 +78,19 @@ describe("find", () => {
       moduleId: ids.first,
       content: "# A",
     });
+    expect(outline.find(base.course.id, ids.b)?.lesson).toMatchObject({
+      id: ids.b,
+      title: "B",
+    });
+  });
+
+  it("is null for a course with no modules", () => {
+    const empty = db
+      .insert(schema.courses)
+      .values({ ...base.course, id: undefined, slug: "empty", title: "Empty" })
+      .returning()
+      .get();
+    expect(outline.find(empty.id, ids.a)).toBeNull();
   });
 
   it("lists modules and lessons in position order", () => {

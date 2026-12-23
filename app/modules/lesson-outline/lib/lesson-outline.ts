@@ -39,20 +39,17 @@ function courseLessons(db: Db, courseId: number) {
     .where(eq(modules.courseId, courseId))
     .orderBy(asc(modules.position))
     .all();
-  const rows =
-    courseModules.length === 0
-      ? []
-      : db
-          .select()
-          .from(lessons)
-          .where(
-            inArray(
-              lessons.moduleId,
-              courseModules.map((m) => m.id)
-            )
-          )
-          .orderBy(asc(lessons.position))
-          .all();
+  const rows = db
+    .select()
+    .from(lessons)
+    .where(
+      inArray(
+        lessons.moduleId,
+        courseModules.map((m) => m.id)
+      )
+    )
+    .orderBy(asc(lessons.position))
+    .all();
   return courseModules.map((mod) => ({
     ...mod,
     lessons: rows.filter((l) => l.moduleId === mod.id),

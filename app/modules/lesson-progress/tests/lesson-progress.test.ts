@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { createTestDb, seedBaseData, type TestDb } from "~/test/setup";
 import { addLesson, addModule } from "~/test/course-fixtures";
 import * as schema from "~/db/schema";
-import { LessonProgressStatus } from "~/db/schema";
+import { LessonProgressStatus, UserRole } from "~/db/schema";
 import { createLessonProgress, type VisitedLesson } from "../index.server";
 
 const NOW = new Date("2026-03-01T10:00:00.000Z");
@@ -132,6 +132,40 @@ describe("visit", () => {
     expect(progress.visit(studentId, video)).toMatchObject({
       lastWatchPosition: 120,
       watchProgress: 40,
+    });
+  });
+
+  it("starts a video nobody has watched at zero", () => {
+    expect(progress.visit(studentId, video)).toMatchObject({
+      lastWatchPosition: 0,
+      watchProgress: 0,
+    });
+  });
+
+  it("counts only this Student's events on this lesson", () => {
+    const other = db
+      .insert(schema.users)
+      .values({
+        name: "Other",
+        email: "other@example.com",
+        role: UserRole.Student,
+      })
+      .returning()
+      .get();
+    progress.recordWatch(
+      {
+        studentId: other.id,
+        lessonId: video.id,
+        eventType: "progress",
+        positionSeconds: 300,
+      },
+      new Date("2026-03-01T09:00:00.000Z")
+    );
+    watched(reading.id, 400, "2026-03-01T09:10:00.000Z");
+    watched(video.id, 60, "2026-03-01T09:00:00.000Z");
+    expect(progress.visit(studentId, video)).toMatchObject({
+      lastWatchPosition: 60,
+      watchProgress: 10,
     });
   });
 

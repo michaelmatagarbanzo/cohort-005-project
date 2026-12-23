@@ -175,6 +175,28 @@ describe("submit", () => {
     expect(result).toMatchObject({ score: 0, passed: false, grade: "F" });
   });
 
+  it("marks an answer wrong when its question has no right option", () => {
+    const unanswerable = addQuiz(db, {
+      lessonId: otherLessonId,
+      title: "Broken quiz",
+      questions: [
+        { text: "No right answer", position: 1, options: [{ text: "Only" }] },
+      ],
+    });
+    const only = unanswerable.questions[0];
+    expect(
+      submit(otherLessonId, unanswerable.id, { [only.id]: only.options[0].id })
+        ?.questionResults
+    ).toEqual([
+      {
+        questionId: only.id,
+        correct: false,
+        selectedOptionId: only.options[0].id,
+        correctOptionId: null,
+      },
+    ]);
+  });
+
   it("fails at half right", () => {
     const result = submit(lessonId, quiz.id, {
       [quiz.questions[0].id]: correctOption(0),

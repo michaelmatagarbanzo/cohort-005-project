@@ -161,6 +161,21 @@ describe("thread", () => {
     expect(await discussion.thread(lessonId)).toEqual([]);
   });
 
+  it("is empty for a lesson that does not exist", async () => {
+    expect(await discussion.thread(9999)).toEqual([]);
+  });
+
+  it("hides a deleted reply under a live question", async () => {
+    const question = await post(base.user.id, "Still here");
+    const reply = await post(base.instructor.id, "Deleted", question);
+    await remove(reply);
+
+    const [comment] = await discussion.thread(lessonId);
+
+    expect(comment).toMatchObject({ id: question, deleted: false });
+    expect(comment.replies).toEqual([]);
+  });
+
   it("shows only this lesson's comments", async () => {
     await post(base.user.id, "On this lesson");
     expect(await discussion.thread(otherLessonId)).toEqual([]);
