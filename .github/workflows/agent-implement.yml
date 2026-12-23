@@ -84,6 +84,9 @@ concurrency:
   group: agent-implement-${{ github.event.issue.number }}
   cancel-in-progress: false
 
+env:
+  AGENT_BROWSER_VERSION: "0.45.1"
+
 jobs:
   implement:
     # Every other label on every other issue stops here, for free.
@@ -131,6 +134,27 @@ jobs:
 
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code
+
+      - name: Restore the agent-browser cache
+        id: browser-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.agent-browser/browsers
+          key: agent-browser-${{ runner.os }}-${{ runner.arch }}-${{ env.AGENT_BROWSER_VERSION }}
+
+      - name: Install agent-browser
+        env:
+          CACHE_HIT: ${{ steps.browser-cache.outputs.cache-hit }}
+        run: |
+          npm install -g "agent-browser@$AGENT_BROWSER_VERSION"
+          [ "$CACHE_HIT" = "true" ] || agent-browser install
+
+      - name: Save the agent-browser cache
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.agent-browser/browsers
+          key: ${{ steps.browser-cache.outputs.cache-primary-key }}
 
       - name: Migrate and seed the database
         # The agent gets a real database, because half of this repo's checks

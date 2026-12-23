@@ -14,7 +14,8 @@ name: Agent — Review A Pull Request
 #     1. the diff              — what actually changed
 #     2. CODING_STANDARDS.md   — the rules, at the repo root
 #     3. the originating issue — what was asked for, read from the ticket the
-#                                PR closes, not from the PR description
+#                                PR closes and its comments, not from the PR
+#                                description
 #
 #   That independence is the whole value. An implementer that has argued
 #   itself into a shortcut will argue a reviewer that shares its context into
@@ -83,11 +84,14 @@ concurrency:
   group: ${{ github.event.label.name == 'agent:review' && format('agent-review-{0}', github.event.pull_request.number) || format('ignore-{0}', github.run_id) }}
   cancel-in-progress: false
 
+env:
+  AGENT_BROWSER_VERSION: "0.45.1"
+
 jobs:
   review:
     if: github.event.label.name == 'agent:review'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     env:
       GH_REPO: ${{ github.repository }}
@@ -142,9 +146,18 @@ jobs:
           issue=$(grep -oiE '(closes|fixes|resolves) #[0-9]+' /tmp/pr-body.md \
             | head -n1 | grep -oE '[0-9]+' || true)
           if [ -n "$issue" ]; then
-            gh issue view "$issue" --json number,title,body \
-              --jq '"# Ticket #" + (.number|tostring) + ": " + .title + "\n\n" + .body' \
-              > /tmp/review-spec.md
+            gh issue view "$issue" --json number,title,body,comments \
+              | jq '.comments |= map(select(
+                  (.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR"))
+                  and (.body | contains("<!-- factory:status -->") | not)))' \
+              > /tmp/review-spec.json
+            jq -r '
+              "# Ticket #" + (.number | tostring) + ": " + .title + "\n\n" + .body
+              + (if (.comments | length) > 0
+                 then "\n\n## Comments\n"
+                   + ([.comments[] | "\n### " + .author.login + " (" + .createdAt + ")\n\n" + .body + "\n"] | join(""))
+                 else "" end)
+            ' /tmp/review-spec.json > /tmp/review-spec.md
           else
             echo "No spec available: this PR does not say which ticket it closes." \
               > /tmp/review-spec.md
@@ -162,6 +175,27 @@ jobs:
 
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code
+
+      - name: Restore the agent-browser cache
+        id: browser-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.agent-browser/browsers
+          key: agent-browser-${{ runner.os }}-${{ runner.arch }}-${{ env.AGENT_BROWSER_VERSION }}
+
+      - name: Install agent-browser
+        env:
+          CACHE_HIT: ${{ steps.browser-cache.outputs.cache-hit }}
+        run: |
+          npm install -g "agent-browser@$AGENT_BROWSER_VERSION"
+          [ "$CACHE_HIT" = "true" ] || agent-browser install
+
+      - name: Save the agent-browser cache
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.agent-browser/browsers
+          key: ${{ steps.browser-cache.outputs.cache-primary-key }}
 
       - name: Migrate and seed the database
         # The pre-commit hook runs on every commit the agent makes, and the

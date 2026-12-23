@@ -109,6 +109,22 @@
       }
     },
     {
+      "files": ["app/lib/**", "app/modules/**", "app/db/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["~/components/**", "**/components/**", "~/routes/**"],
+                "message": "Server and domain code may not import from the UI. Move the type or function to the layer that owns it, and import it from the component instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["scripts/**", "request-logger/**"],
       "rules": {
         "no-console": "off"

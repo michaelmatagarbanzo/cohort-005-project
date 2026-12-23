@@ -36,15 +36,23 @@ covering what the page shows. `npm run lint:boundaries` enforces this for the
 instructor analytics route only; apply it to every other module by hand. See
 [app/modules/README.md](./app/modules/README.md).
 
+## New server code lives in a deep module
+
+Queries and rules that are new, or that move out of a route, go in a module
+under `app/modules/`, behind a small interface, with tests through its entry
+point. A split of the lesson route once left a file with 18 exports and no
+tests: the code had moved, and nothing was hidden.
+
+## A forced split is in scope
+
+A split the token check forced is in scope for any ticket. Confirm that no
+behavior changed and do not flag it as scope creep.
+
 ## Arrange tests through the module under test
 
 Test setup calls the module's own functions. When the function you need does
 not exist, add it to the module rather than inserting rows directly, so a
 change to how the module stores its data leaves its tests alone.
-
-## Keep files under 5000 tokens
-
-Keep every file under 5000 tokens.
 
 ## Wrap related writes in a transaction
 
@@ -75,6 +83,25 @@ learners' notes and bookmarks with it.
 A status string that the code compares against is an enum in `app/db/schema.ts`,
 not a literal repeated in six places. Refund status was `"pending"` in four
 files and `"Pending"` in one.
+
+This covers stored values. State that exists only in the UI is a TypeScript
+union.
+
+## A rule checked on both sides has one source
+
+When the client and the server check the same rule, both call one shared
+function. The note length rule was written in three places, so changing it
+meant three edits.
+
+## A disabled control says why
+
+Show the reason next to it. Clearing a saved note left "Unsaved changes"
+beside a dead Save button.
+
+## A redesign keeps its semantics
+
+A section keeps its heading, and a form control is labelled by visible text.
+The notes card redesign turned its `h2` into a `div`.
 
 ## Inject the clock
 
@@ -107,9 +134,15 @@ const [items, setItems] = useState(rows);
 const count = items.length;
 ```
 
-## A comment explains why
+## Decisions live in ADRs, not comments
 
-Name and extract until a comment is unnecessary. A comment earns its place
-only for a _why_ the code cannot express: a constraint, a decision, a link to
-the ADR behind it. A comment that restates _what_ the code does goes stale the
-first time the code changes.
+A comment that says _why_, or records a product decision, goes stale when the
+decision changes. Delete it, and put what it said where it stays true:
+
+- in a name or a test, when the code can say it;
+- in an ADR in `docs/adr/`, when it passes the bar in
+  [ADR-FORMAT.md](./.agents/skills/domain-modeling/ADR-FORMAT.md);
+- nowhere, when it is neither.
+
+A comment that restates _what_ the code does goes too. A bare link to an ADR
+may stay.
