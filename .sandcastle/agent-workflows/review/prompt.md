@@ -18,6 +18,9 @@ included, however large the refactor:
 - Duplicated logic collapses into one source that every caller uses.
 - A dependency that points the wrong way gets turned round: the type or
   function moves to the layer that owns it.
+- A comment that explains _why_ or records a product decision gets deleted, in
+  every file the PR touches, old comments included. Write the ADR when the
+  decision passes the bar in .agents/skills/domain-modeling/ADR-FORMAT.md.
 
 Every file this PR adds is this PR's code, including code it moved there. Hold
 all of it to the standards. Problems in code the PR did not touch get one line
@@ -43,6 +46,12 @@ Write your verdict on the branch, after your fixes, to /tmp/review-verdict.md:
 
     ## Spec: PASS | CHANGES REQUESTED
     One line of reasoning, then what you fixed, and a count of what you left.
+
+    ## Decisions found in comments
+    Each decision or reason the PR added as a comment: its file, what it said,
+    and where it went (an ADR, a name, a test, or deleted). These mean the
+    workflow failed to record a decision in the right place, so say so. Write
+    "None" when there were none.
 
     ## Rules this review wanted and could not find
     Anything you wanted to fail the change for that no standard covers.

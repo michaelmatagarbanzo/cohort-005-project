@@ -84,7 +84,6 @@ concurrency:
   group: ${{ github.event.label.name == 'agent:review' && format('agent-review-{0}', github.event.pull_request.number) || format('ignore-{0}', github.run_id) }}
   cancel-in-progress: false
 
-# Chrome comes with it, so a new version here is also a new cache.
 env:
   AGENT_BROWSER_VERSION: "0.45.1"
 
@@ -92,7 +91,6 @@ jobs:
   review:
     if: github.event.label.name == 'agent:review'
     runs-on: ubuntu-latest
-    # The review refactors as well as reads. A timeout loses its unpushed commits.
     timeout-minutes: 60
 
     env:
@@ -144,9 +142,6 @@ jobs:
           #    which is the one thing here we do read from the PR. If there is
           #    no `Closes #n`, the Spec axis reports "no spec available"
           #    rather than inventing one.
-          #    Its comments come too, through the filter the implementer uses:
-          #    people with write access only, and none of the factory's status
-          #    lines. A decision made in a comment is part of the spec.
           gh pr view "$PR_NUMBER" --json body --jq .body > /tmp/pr-body.md
           issue=$(grep -oiE '(closes|fixes|resolves) #[0-9]+' /tmp/pr-body.md \
             | head -n1 | grep -oE '[0-9]+' || true)
@@ -181,9 +176,6 @@ jobs:
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code
 
-      # The agent checks UI changes in a real browser: docs/agents/agent-browser.md.
-      # Only the Chrome download is cached, and it is saved before the agent
-      # runs, so nothing the agent does ends up in the cache.
       - name: Restore the agent-browser cache
         id: browser-cache
         uses: actions/cache/restore@v6

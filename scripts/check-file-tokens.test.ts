@@ -10,22 +10,28 @@ const script = fileURLToPath(
 );
 const LIMIT_BYTES = 5000 * 4;
 
-// A git hook exports GIT_DIR and friends, which would point these commands at
-// the real repository.
-const env = Object.fromEntries(
+const envOutsideGitHook = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
 );
 
 let repo: string;
 
 const git = (...args: string[]) =>
-  execFileSync("git", args, { cwd: repo, env, stdio: "ignore" });
+  execFileSync("git", args, {
+    cwd: repo,
+    env: envOutsideGitHook,
+    stdio: "ignore",
+  });
 
 const write = (file: string, bytes: number) =>
   writeFileSync(join(repo, file), "a".repeat(bytes));
 
 const check = (...files: string[]) =>
-  spawnSync("node", [script, ...files], { cwd: repo, env, encoding: "utf8" });
+  spawnSync("node", [script, ...files], {
+    cwd: repo,
+    env: envOutsideGitHook,
+    encoding: "utf8",
+  });
 
 beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), "check-file-tokens-"));
@@ -52,7 +58,7 @@ describe("check-file-tokens", () => {
     expect(check("big.$id.ts").status).toBe(1);
     const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
       cwd: repo,
-      env,
+      env: envOutsideGitHook,
       encoding: "utf8",
     }).trim();
     expect(check(join(root, "big.$id.ts")).status).toBe(1);

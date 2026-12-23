@@ -80,7 +80,6 @@ concurrency:
   group: ${{ github.event.label.name == 'agent:explore' && 'agent-explore' || format('ignore-{0}', github.run_id) }}
   cancel-in-progress: false
 
-# Chrome comes with it, so a new version here is also a new cache.
 env:
   AGENT_BROWSER_VERSION: "0.45.1"
 
@@ -166,9 +165,6 @@ jobs:
         if: steps.batch.outputs.numbers != '[]'
         run: npm install -g @anthropic-ai/claude-code
 
-      # The agent checks UI changes in a real browser: docs/agents/agent-browser.md.
-      # Only the Chrome download is cached, and it is saved before the agent
-      # runs, so nothing the agent does ends up in the cache.
       - name: Restore the agent-browser cache
         id: browser-cache
         if: steps.batch.outputs.numbers != '[]'

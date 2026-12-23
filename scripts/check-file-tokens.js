@@ -1,7 +1,4 @@
-// Fails when a file is too big for an agent to read and edit in one go, and
-// bigger than it is at HEAD. A file that was already too big may shrink or
-// stay the same size, so a small change does not force an unrelated split.
-// Tokens are estimated as bytes / 4, which is close enough for code.
+// Fails when a file is over the token limit and bigger than it is at HEAD.
 // Usage: node scripts/check-file-tokens.js [<file>...]
 // With no files, it checks every file git tracks or would track.
 
@@ -21,7 +18,6 @@ const IGNORED = [
 
 const isBinary = (contents) => contents.subarray(0, 8000).includes(0);
 
-// Symlinks are checked at their target; a deleted file has nothing to check.
 const isRegularFile = (file) =>
   lstatSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
 
@@ -37,8 +33,7 @@ const allFiles = () => [
   ),
 ];
 
-// 0 for a file that is not at HEAD, so a new file gets no allowance.
-const bytesAtHead = (file) => {
+const bytesAtHeadOrZero = (file) => {
   try {
     return Number(
       execFileSync("git", ["cat-file", "-s", `HEAD:./${file}`], {
@@ -64,7 +59,7 @@ const oversized = (named.length > 0 ? named : allFiles())
     tokens: Math.ceil(contents.length / BYTES_PER_TOKEN),
   }))
   .filter(({ tokens }) => tokens > MAX_TOKENS)
-  .filter(({ file, bytes }) => bytes > bytesAtHead(file));
+  .filter(({ file, bytes }) => bytes > bytesAtHeadOrZero(file));
 
 if (oversized.length > 0) {
   console.error(

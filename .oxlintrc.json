@@ -108,7 +108,6 @@
         "max-lines-per-function": "off"
       }
     },
-    // Data and rules do not depend on the UI, not even for a type.
     {
       "files": ["app/lib/**", "app/modules/**", "app/db/**"],
       "rules": {

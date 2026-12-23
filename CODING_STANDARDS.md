@@ -129,9 +129,15 @@ const [items, setItems] = useState(rows);
 const count = items.length;
 ```
 
-## A comment explains why
+## Decisions live in ADRs, not comments
 
-Name and extract until a comment is unnecessary. A comment earns its place
-only for a _why_ the code cannot express: a constraint, a decision, a link to
-the ADR behind it. A comment that restates _what_ the code does goes stale the
-first time the code changes.
+A comment that says _why_, or records a product decision, goes stale when the
+decision changes. Delete it, and put what it said where it stays true:
+
+- in a name or a test, when the code can say it;
+- in an ADR in `docs/adr/`, when it passes the bar in
+  [ADR-FORMAT.md](./.agents/skills/domain-modeling/ADR-FORMAT.md);
+- nowhere, when it is neither.
+
+A comment that restates _what_ the code does goes too. A bare link to an ADR
+may stay.

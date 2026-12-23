@@ -1,8 +1,7 @@
 import { z } from "zod/v4";
 
 // The findings the review left unfixed. The workflow posts each one as an
-// inline comment on the pull request, on its file and line. One outside the
-// diff goes in the verdict instead.
+// inline comment on the pull request, on its file and line.
 export const reviewSchema = z
   .strictObject({
     comments: z

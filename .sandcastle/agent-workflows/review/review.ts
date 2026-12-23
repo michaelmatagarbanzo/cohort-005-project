@@ -40,16 +40,13 @@ const { comments: found }: z.infer<typeof reviewSchema> = result.output;
 const inDiff = ({ path: file, line }: (typeof found)[number]): boolean =>
   hunks.get(file)?.has(line) ?? false;
 const comments = found.filter(inDiff);
-const outside = found.filter((comment) => !inDiff(comment));
+const outsideDiff = found.filter((comment) => !inDiff(comment));
 
-// The verdict does not repeat the inline comments, so a finding GitHub would
-// reject has no other copy. With no verdict file, the log is the only place
-// left: creating the file would hide the workflow's "no verdict" notice.
-if (outside.length > 0) {
+if (outsideDiff.length > 0) {
   const section = [
     "",
     "## Findings outside the diff",
-    ...outside.map(
+    ...outsideDiff.map(
       ({ path: file, line, body }) => `\n**\`${file}:${line}\`**\n\n${body}`
     ),
     "",
